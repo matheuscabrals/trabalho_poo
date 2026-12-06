@@ -1,4 +1,4 @@
-name: Deploy Pygame to GitHub Pages
+name: Deploy Pixel Grimoire to GitHub Pages
 
 on:
   push:
@@ -22,25 +22,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-          cache: pip
-
-      - name: Install dependencies
-        run: pip install -r requirements.txt
-
-      - name: Build web game
-        run: python -m pygbag --build main.py
-
       - name: Setup Pages
         uses: actions/configure-pages@v5
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: build/web
+          path: web
 
   deploy:
     environment:

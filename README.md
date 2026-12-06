@@ -24,15 +24,14 @@ Jogo de combate tático por turnos em **Pixel Art** desenvolvido em **Python + P
    python main.py
    ```
 
-## Como Subir na Web (itch.io / GitHub Pages via Pygbag)
-O código já utiliza `asyncio` (`await asyncio.sleep(0)`) no loop principal do `pygame`, estando 100% preparado para exportação WebAssembly com `pygbag`:
-1. Na pasta raiz do projeto, execute:
-   ```bash
-   pygbag --build main.py
-   ```
-2. O `pygbag` gerará a pasta `build/web/` contendo `index.html`, `.wasm` e o pacote compactado `.apk` pronto para subir diretamente no **itch.io** (como projeto HTML) ou **GitHub Pages**!
-3. Para testar localmente no navegador antes de publicar:
-   ```bash
-   pygbag main.py
-   ```
-   E acesse `http://localhost:8000`.
+## Versão Web
+A interface web fica na pasta `web/` e usa HTML, CSS e JavaScript, sem Pygbag ou WebAssembly.
+
+Para testar localmente:
+```bash
+python -m http.server 8000 --directory web
+```
+
+Depois acesse `http://localhost:8000`.
+
+O workflow `.github/workflows/deploy-pages.yml` publica automaticamente a pasta `web/` no GitHub Pages.
