@@ -20,24 +20,4 @@ Escolha uma classe, monte sua combinação de Páginas e enfrente as três Recep
   2. **Ato II:** Walter, Defensor da Seção Zwei (90 HP)
   3. **Ato III:** Argalia, o Maestro Carmesim (120 HP)
 
-## Como Executar Localmente (Desktop)
-1. Instale as dependências:
-   ```bash
-   pip install -r requirements.txt
-   ```
-2. Execute o jogo:
-   ```bash
-   python main.py
-   ```
-
-## Versão Web
-A interface web fica na pasta `web/` e usa HTML, CSS e JavaScript, sem Pygbag ou WebAssembly.
-
-Para testar localmente:
-```bash
-python -m http.server 8000 --directory web
-```
-
-Depois acesse `http://localhost:8000`.
-
 O workflow `.github/workflows/deploy-pages.yml` publica automaticamente a pasta `web/` no GitHub Pages.
