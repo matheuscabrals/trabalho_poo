@@ -1,5 +1,8 @@
+// Elemento principal onde todas as telas do jogo são renderizadas.
 const app = document.getElementById("app");
 
+// Dados das três classes jogáveis. Cada carta define custo de Luz, intervalo
+// do dado e um efeito especial usado durante o combate.
 const heroes = {
   guerreiro: {
     name: "Roland", title: "Guerreiro da Biblioteca", hpMax: 110, sprite: "./assets/sprites/guerreiro.png",
@@ -27,6 +30,7 @@ const heroes = {
   }
 };
 
+// Dados dos três inimigos e das suas cartas de intenção.
 const enemies = [
   {
     name: "Pete", title: "Ato I • Líder dos Ratos", hpMax: 65, sprite: "./assets/sprites/rato_beco.png",
@@ -54,14 +58,18 @@ const enemies = [
   }
 ];
 
+// Estado global da partida: personagem, fase, turno e fila de ações.
 let game = null;
+// Controla se os efeitos sonoros podem ser reproduzidos.
 let soundEnabled = true;
 
 function roll(min, max, bonus = 0) {
+  // Sorteia um valor inteiro dentro da faixa da carta e aplica modificadores.
   return Math.max(1, Math.floor(Math.random() * (max - min + 1)) + min + bonus);
 }
 
 function makeFighter(template) {
+  // Cria o estado atual de batalha a partir do modelo estático do personagem.
   return {
     ...template,
     hp: template.hpMax,
@@ -73,6 +81,7 @@ function makeFighter(template) {
 }
 
 function showMenu() {
+  // Tela inicial: cria o HTML do menu e registra o clique do botão principal.
   app.innerHTML = `
     <section class="screen hero-screen">
       <div class="book-frame">
@@ -86,6 +95,7 @@ function showMenu() {
 }
 
 function showClasses() {
+  // Cria dinamicamente os cards das três classes a partir do objeto heroes.
   app.innerHTML = `
     <section class="screen">
       <h2 class="screen-title">Escolha seu bibliotecário</h2>
@@ -107,6 +117,7 @@ function showClasses() {
 }
 
 function startGame(heroKey) {
+  // Inicializa uma nova partida com o herói escolhido e a primeira recepção.
   game = {
     heroKey,
     player: makeFighter(heroes[heroKey]),
@@ -123,6 +134,7 @@ function startGame(heroKey) {
 }
 
 function planEnemy(enemy, phase, turn) {
+  // IA simples: escolhe cartas conforme a fase e o contador de turno.
   const cards = enemy.cards;
   if (phase === 0) {
     game.enemyTurn++;
@@ -141,6 +153,7 @@ function planEnemy(enemy, phase, turn) {
 }
 
 function prepareTurn() {
+  // Reinicia a Luz, reduz metade do escudo e revela as ações do inimigo.
   game.player.light = 2;
   game.player.shield = Math.floor(game.player.shield / 2);
   game.enemy.light = 2;
@@ -150,6 +163,7 @@ function prepareTurn() {
 }
 
 function fighterBar(fighter, enemy = false) {
+  // Gera as barras de HP, escudo e Luz usadas no painel de cada personagem.
   return `
     <p class="fighter-name">${fighter.name}</p>
     <p class="fighter-title">${fighter.title}</p>
@@ -160,6 +174,7 @@ function fighterBar(fighter, enemy = false) {
 }
 
 function renderBattle(clashText = "") {
+  // Reconstrói a arena, os jogadores, as cartas e o histórico a cada interação.
   const player = game.player;
   const enemy = game.enemy;
   app.innerHTML = `
@@ -215,6 +230,7 @@ function renderBattle(clashText = "") {
 }
 
 function selectCard(index) {
+  // Adiciona uma carta à seleção e remove o custo correspondente da Luz.
   const card = game.player.cards[index];
   if (game.player.light < card.cost) return;
   game.player.light -= card.cost;
@@ -224,6 +240,7 @@ function selectCard(index) {
 }
 
 function receiveDamage(target, damage, pierce = false) {
+  // Aplica o escudo antes do dano de HP. O efeito perfuração reduz metade do escudo.
   damage = Math.max(0, damage);
   let absorbed = 0;
   if (pierce && target.shield > 0) {
@@ -240,6 +257,7 @@ function receiveDamage(target, damage, pierce = false) {
 }
 
 async function executeAction(actor, target, card, bonus = 0) {
+  // Resolve uma ação individual: defesa, ataque, crítico ou efeito especial.
   let modifier = card.type === "Defesa / Postura" ? 0 : actor.attackBonus - actor.attackPenalty;
   actor.attackBonus = 0;
   actor.attackPenalty = 0;
@@ -285,6 +303,7 @@ async function executeAction(actor, target, card, bonus = 0) {
 }
 
 async function executeTurn() {
+  // Percorre os pares de cartas em choque e resolve jogador e inimigo em sequência.
   if (!game.selected.length) return;
   const selectedCards = game.selected.map(index => game.player.cards[index]);
   const enemyCards = game.intentions;
@@ -338,6 +357,7 @@ async function executeTurn() {
 }
 
 function showPhaseVictory() {
+  // Recupera 30% do HP e apresenta o botão para avançar à próxima recepção.
   const heal = Math.floor(game.player.hpMax * .30);
   game.player.hp = Math.min(game.player.hpMax, game.player.hp + heal);
   app.innerHTML = `
@@ -361,6 +381,7 @@ function showPhaseVictory() {
 }
 
 function renderResult(victory) {
+  // Exibe vitória final ou derrota e permite recomeçar pela seleção de classe.
   app.innerHTML = `
     <section class="screen result-screen">
       <div class="result-box">
@@ -373,9 +394,11 @@ function renderResult(victory) {
   document.getElementById("restart").addEventListener("click", showClasses);
 }
 
+// Promise usada para criar pequenas pausas entre choques e animações.
 function sleep(ms) { return new Promise(resolve => setTimeout(resolve, ms)); }
 
 function playTone(name) {
+  // Toca o áudio correspondente ao evento visual ou combate.
   if (!soundEnabled) return;
   const map = {
     click: "click", clash: "clash", defend: "defend", attack: "attack",

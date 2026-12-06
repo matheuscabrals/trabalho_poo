@@ -21,3 +21,15 @@ Escolha uma classe, monte sua combinação de Páginas e enfrente as três Recep
   3. **Ato III:** Argalia, o Maestro Carmesim (120 HP)
 
 O workflow `.github/workflows/deploy-pages.yml` publica automaticamente a pasta `web/` no GitHub Pages.
+
+## Como o código está organizado
+
+- `web/index.html`: estrutura visual da página e pontos onde o JavaScript monta as telas.
+- `web/styles.css`: tema, cores, responsividade e animações da interface.
+- `web/app.js`: personagens, inimigos, Luz, dados, choques, turnos e telas de resultado.
+- `web/assets/sprites`: imagens dos personagens e inimigos.
+- `web/assets/sounds`: efeitos sonoros utilizados nas ações.
+- `src/`: versão desktop original feita com Python e Pygame.
+- `main.py`: ponto de entrada da versão desktop.
+
+Os arquivos principais possuem comentários explicando o que cada bloco faz. Os arquivos de código-fonte Python já incluem docstrings e comentários sobre classes, herança, combate e efeitos.
