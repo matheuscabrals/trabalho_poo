@@ -62,6 +62,8 @@ const enemies = [
 let game = null;
 // Controla se os efeitos sonoros podem ser reproduzidos.
 let soundEnabled = true;
+// Bloqueia novas entradas enquanto as animações de um turno estão em execução.
+let resolvingTurn = false;
 
 function roll(min, max, bonus = 0) {
   // Sorteia um valor inteiro dentro da faixa da carta e aplica modificadores.
@@ -118,6 +120,7 @@ function showClasses() {
 
 function startGame(heroKey) {
   // Inicializa uma nova partida com o herói escolhido e a primeira recepção.
+  resolvingTurn = false;
   game = {
     heroKey,
     player: makeFighter(heroes[heroKey]),
@@ -133,7 +136,7 @@ function startGame(heroKey) {
   renderBattle();
 }
 
-function planEnemy(enemy, phase, turn) {
+function planEnemy(enemy, phase) {
   // IA simples: escolhe cartas conforme a fase e o contador de turno.
   const cards = enemy.cards;
   if (phase === 0) {
@@ -159,7 +162,7 @@ function prepareTurn() {
   game.enemy.light = 2;
   game.enemy.shield = Math.floor(game.enemy.shield / 2);
   game.selected = [];
-  game.intentions = planEnemy(game.enemy, game.phase, game.enemyTurn);
+  game.intentions = planEnemy(game.enemy, game.phase);
 }
 
 function fighterBar(fighter, enemy = false) {
@@ -202,7 +205,7 @@ function renderBattle(clashText = "") {
         <div>
           <div class="hand">
             ${player.cards.map((card, index) => `
-              <button class="card-button ${game.selected.includes(index) ? "selected" : ""}" data-card="${index}" ${game.player.light < card.cost ? "disabled" : ""}>
+              <button class="card-button ${game.selected.includes(index) ? "selected" : ""}" data-card="${index}" ${resolvingTurn || game.player.light < card.cost ? "disabled" : ""}>
                 <span class="card-cost">${card.cost} Luz</span>
                 <span class="card-type">${card.type}</span>
                 <h4>${card.name}</h4>
@@ -212,8 +215,8 @@ function renderBattle(clashText = "") {
           <div class="combat-log">${game.log.slice(-5).map(line => `<div>${line}</div>`).join("")}</div>
         </div>
         <div class="actions">
-          <button id="execute" class="primary-button" ${game.selected.length ? "" : "disabled"}>Iniciar Choque</button>
-          <button id="clear" class="secondary-button" ${game.selected.length ? "" : "disabled"}>Limpar Seleção</button>
+          <button id="execute" class="primary-button" ${game.selected.length && !resolvingTurn ? "" : "disabled"}>Iniciar Choque</button>
+          <button id="clear" class="secondary-button" ${game.selected.length && !resolvingTurn ? "" : "disabled"}>Limpar Seleção</button>
         </div>
       </div>
     </section>`;
@@ -222,6 +225,7 @@ function renderBattle(clashText = "") {
     button.addEventListener("click", () => selectCard(Number(button.dataset.card)));
   });
   document.getElementById("clear").addEventListener("click", () => {
+    if (resolvingTurn) return;
     game.selected = [];
     game.player.light = 2;
     renderBattle();
@@ -258,15 +262,18 @@ function receiveDamage(target, damage, pierce = false) {
 
 async function executeAction(actor, target, card, bonus = 0) {
   // Resolve uma ação individual: defesa, ataque, crítico ou efeito especial.
-  let modifier = card.type === "Defesa / Postura" ? 0 : actor.attackBonus - actor.attackPenalty;
-  actor.attackBonus = 0;
-  actor.attackPenalty = 0;
+  let modifier = 0;
+  if (card.type !== "Defesa / Postura") {
+    modifier = actor.attackBonus - actor.attackPenalty;
+    actor.attackBonus = 0;
+    actor.attackPenalty = 0;
+  }
 
   if (card.type === "Defesa / Postura") {
     const shield = roll(card.min, card.max);
     actor.shield += shield;
     if (card.effect === "heal") {
-      const healed = Math.min(card ? 4 : 0, actor.hpMax - actor.hp);
+      const healed = Math.min(4, actor.hpMax - actor.hp);
       actor.hp += healed;
       game.log.push(`${actor.name} ganhou ${shield} de escudo e recuperou ${healed} HP.`);
     } else if (card.effect === "counter") {
@@ -288,14 +295,19 @@ async function executeAction(actor, target, card, bonus = 0) {
     damageRoll += 4;
     critical = true;
   }
-  const result = receiveDamage(target, damageRoll, card.effect === "pierce");
-  game.log.push(`${actor.name} usa ${card.name}: ${damageRoll}${critical ? " • crítico" : ""} • ${result.hpDamage} HP, ${result.absorbed} bloqueado.`);
+  const hits = card.effect === "double"
+    ? [Math.ceil(damageRoll / 2), Math.floor(damageRoll / 2)]
+    : [damageRoll];
+  const result = hits.reduce((total, hit) => {
+    const hitResult = receiveDamage(target, hit, card.effect === "pierce");
+    total.hpDamage += hitResult.hpDamage;
+    total.absorbed += hitResult.absorbed;
+    return total;
+  }, { hpDamage: 0, absorbed: 0 });
+  const hitSummary = hits.length > 1 ? ` (${hits.join(" + ")})` : "";
+  game.log.push(`${actor.name} usa ${card.name}: ${damageRoll}${hitSummary}${critical ? " • crítico" : ""} • ${result.hpDamage} HP, ${result.absorbed} bloqueado.`);
 
   if (card.effect === "break") target.attackPenalty += 2;
-  if (card.effect === "double") {
-    const second = receiveDamage(target, roll(card.min, card.max));
-    game.log.push(`Rajada dupla causa mais ${second.hpDamage} HP ao alvo.`);
-  }
   if (card.effect === "pierce") game.log.push("A magia atravessa metade do escudo.");
   playTone(card.effect === "pierce" ? "special" : "attack");
   renderBattle(`${critical ? "Crítico! " : ""}${actor.name} causou ${damageRoll} em ${target.name}`);
@@ -304,13 +316,12 @@ async function executeAction(actor, target, card, bonus = 0) {
 
 async function executeTurn() {
   // Percorre os pares de cartas em choque e resolve jogador e inimigo em sequência.
-  if (!game.selected.length) return;
+  if (!game.selected.length || resolvingTurn) return;
+  resolvingTurn = true;
   const selectedCards = game.selected.map(index => game.player.cards[index]);
   const enemyCards = game.intentions;
   const pairs = Math.max(selectedCards.length, enemyCards.length);
-
-  document.getElementById("execute").disabled = true;
-  document.getElementById("clear").disabled = true;
+  renderBattle();
 
   for (let i = 0; i < pairs; i++) {
     if (game.player.hp <= 0 || game.enemy.hp <= 0) break;
@@ -345,11 +356,14 @@ async function executeTurn() {
   }
 
   if (game.player.hp <= 0) {
+    resolvingTurn = false;
     renderResult(false);
   } else if (game.enemy.hp <= 0) {
+    resolvingTurn = false;
     if (game.phase === 2) renderResult(true);
     else showPhaseVictory();
   } else {
+    resolvingTurn = false;
     game.turn++;
     prepareTurn();
     renderBattle();

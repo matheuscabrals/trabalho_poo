@@ -73,12 +73,18 @@ class SistemaBatalha:
         if carta.efeito_extra == "critico" and random.random() < 0.35:
             rolagem += 4
             critico = True
+        acertos = (
+            [(rolagem + 1) // 2, rolagem // 2]
+            if carta.efeito_extra == "rajada"
+            else [rolagem]
+        )
 
         evento = {
             "autor": autor.nome,
             "carta": carta.nome,
             "tipo": carta.tipo,
             "rolagem": rolagem,
+            "acertos": acertos,
             "dano_hp": 0,
             "absorvido": 0,
             "escudo_ganho": 0,
@@ -92,11 +98,18 @@ class SistemaBatalha:
             msg = f"{autor.nome} usa {carta.nome}: +{rolagem} Escudo."
         else:
             ignorar_parcial = carta.efeito_extra == "perfurar_escudo"
-            dano_hp, absorvido = alvo.receber_dano(rolagem, ignorar_escudo_parcial=ignorar_parcial)
-            evento["dano_hp"] = dano_hp
-            evento["absorvido"] = absorvido
+            resultados = [
+                alvo.receber_dano(acerto, ignorar_escudo_parcial=ignorar_parcial)
+                for acerto in acertos
+            ]
+            evento["dano_hp"] = sum(dano_hp for dano_hp, _ in resultados)
+            evento["absorvido"] = sum(absorvido for _, absorvido in resultados)
             crit_txt = " CRÍTICO!" if critico else ""
-            msg = f"{autor.nome} usa {carta.nome} ({rolagem}{crit_txt}) -> {dano_hp} HP ({absorvido} bloq.)."
+            acertos_txt = f" [{'+'.join(str(acerto) for acerto in acertos)}]" if len(acertos) > 1 else ""
+            msg = (
+                f"{autor.nome} usa {carta.nome} ({rolagem}{acertos_txt}{crit_txt}) -> "
+                f"{evento['dano_hp']} HP ({evento['absorvido']} bloq.)."
+            )
 
         extra_msg = autor.aplicar_efeito_especial(carta, alvo, rolagem)
         if extra_msg:
